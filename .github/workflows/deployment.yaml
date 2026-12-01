@@ -40,3 +40,8 @@ jobs:
 
       - name: Build the frontend image
         run: docker build --tag "${FRONTEND_IMAGE}:${IMAGE_TAG}" ./frontend
+
+      - name: Push the images to GHCR
+        run: |
+          docker push "${BACKEND_IMAGE}:${IMAGE_TAG}"
+          docker push "${FRONTEND_IMAGE}:${IMAGE_TAG}"
