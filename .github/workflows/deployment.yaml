@@ -10,10 +10,7 @@ on:
 permissions:
   contents: read
 
-# The image names must be lowercase, GHCR rejects uppercase letters.
 env:
-  BACKEND_IMAGE: ghcr.io/dako1312/conduit-backend
-  FRONTEND_IMAGE: ghcr.io/dako1312/conduit-frontend
   IMAGE_TAG: ${{ github.sha }}
 
 jobs:
@@ -24,7 +21,13 @@ jobs:
       packages: write
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # GHCR rejects uppercase letters, so the owner name is converted to lowercase.
+      - name: Set the image names
+        run: |
+          echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-backend" >> "${GITHUB_ENV}"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-frontend" >> "${GITHUB_ENV}"
 
       - name: Log in to GHCR
         env:
