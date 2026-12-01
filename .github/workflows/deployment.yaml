@@ -10,15 +10,30 @@ on:
 permissions:
   contents: read
 
+# The image names must be lowercase, GHCR rejects uppercase letters.
+env:
+  BACKEND_IMAGE: ghcr.io/dako1312/conduit-backend
+  FRONTEND_IMAGE: ghcr.io/dako1312/conduit-frontend
+  IMAGE_TAG: ${{ github.sha }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
 
+      - name: Log in to GHCR
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GHCR_TOKEN}" | docker login ghcr.io --username "${GHCR_USER}" --password-stdin
+
       - name: Build the backend image
-        run: docker build --tag conduit-backend:${{ github.sha }} ./backend
+        run: docker build --tag "${BACKEND_IMAGE}:${IMAGE_TAG}" ./backend
 
       - name: Build the frontend image
-        run: docker build --tag conduit-frontend:${{ github.sha }} ./frontend
+        run: docker build --tag "${FRONTEND_IMAGE}:${IMAGE_TAG}" ./frontend
