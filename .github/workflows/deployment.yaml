@@ -19,3 +19,6 @@ jobs:
 
       - name: Build the backend image
         run: docker build --tag conduit-backend:${{ github.sha }} ./backend
+
+      - name: Build the frontend image
+        run: docker build --tag conduit-frontend:${{ github.sha }} ./frontend
