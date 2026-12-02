@@ -65,3 +65,12 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e; docker compose version"
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Copy the compose file to the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: scp -i ~/.ssh/deploy_key docker-compose.yaml "${SSH_USER}@${SSH_HOST}:~/conduit-container/docker-compose.yaml"
