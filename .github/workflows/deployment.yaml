@@ -74,3 +74,20 @@ jobs:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
         run: scp -i ~/.ssh/deploy_key docker-compose.yaml "${SSH_USER}@${SSH_HOST}:~/conduit-container/docker-compose.yaml"
+
+      - name: Set the image names
+        run: |
+          echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-backend" >> "${GITHUB_ENV}"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-frontend" >> "${GITHUB_ENV}"
+
+      # Stops the old containers and starts the new images with the .env that stays on the server.
+      - name: Pull and start the containers on the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e
+            cd ~/conduit-container
+            export BACKEND_IMAGE=${BACKEND_IMAGE} FRONTEND_IMAGE=${FRONTEND_IMAGE} IMAGE_TAG=${IMAGE_TAG}
+            docker compose pull
+            docker compose up -d --remove-orphans"
