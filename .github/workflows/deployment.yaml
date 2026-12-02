@@ -36,12 +36,12 @@ jobs:
         run: echo "${GHCR_TOKEN}" | docker login ghcr.io --username "${GHCR_USER}" --password-stdin
 
       - name: Build the backend image
-        run: docker build --tag "${BACKEND_IMAGE}:${IMAGE_TAG}" ./backend
+        run: docker build --tag "${BACKEND_IMAGE}:${IMAGE_TAG}" --tag "${BACKEND_IMAGE}:latest" ./backend
 
       - name: Build the frontend image
-        run: docker build --tag "${FRONTEND_IMAGE}:${IMAGE_TAG}" ./frontend
+        run: docker build --tag "${FRONTEND_IMAGE}:${IMAGE_TAG}" --tag "${FRONTEND_IMAGE}:latest" ./frontend
 
       - name: Push the images to GHCR
         run: |
-          docker push "${BACKEND_IMAGE}:${IMAGE_TAG}"
-          docker push "${FRONTEND_IMAGE}:${IMAGE_TAG}"
+          docker push --all-tags "${BACKEND_IMAGE}"
+          docker push --all-tags "${FRONTEND_IMAGE}"
