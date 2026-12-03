@@ -4,6 +4,15 @@ Containerized version of Conduit, a blogging platform with a Django REST API (`b
 
 A GitHub Actions workflow (`.github/workflows/deployment.yaml`) deploys the application automatically: on every push it builds both images on GitHub, pushes them to the GitHub Container Registry (GHCR) and starts them on a cloud VM over SSH. Nothing is built on the VM.
 
+| Path | Content |
+|------|---------|
+| `backend/Dockerfile` | Multi-stage build on `python:3.6-slim`, runs the migrations and starts Gunicorn |
+| `frontend/Dockerfile` | Multi-stage build, Angular on `node:20-alpine`, served by unprivileged nginx |
+| `frontend/nginx.conf.template` | Serves the Angular app and forwards `/api`, `/admin` and `/static` to the backend |
+| `docker-compose.yaml` | Services `frontend`, `backend` and `database` (PostgreSQL) with ports, volume and restart policy |
+| `.github/workflows/deployment.yaml` | Builds, pushes and deploys the images |
+| `.env.example` | Template for the `.env` file with all settings |
+
 ## Table of Contents
 
 - [Quickstart](#quickstart)
@@ -40,7 +49,7 @@ Prerequisites: a VM with Docker and the Compose plugin, and your fork of this re
    ssh-keyscan -t ed25519 <server-ip>    # output is used for SSH_KNOWN_HOSTS
    ```
 
-2. **On the server**, add the content of `~/.ssh/conduit_deploy_key.pub` to `~/.ssh/authorized_keys`, then create the folder `~/conduit-container` with a filled-in `.env` (see [Configuration](#configuration)).
+2. **On the server**, add the content of `~/.ssh/conduit_deploy_key.pub` to `~/.ssh/authorized_keys`, then create the folder `~/conduit-container` with a filled-in `.env` (see [Configuration](#configuration)). Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` there to the GHCR names, so manual `docker compose` commands on the server use the deployed images instead of building them.
 3. **On GitHub**, open the repository and go to *Settings → Secrets and variables → Actions → New repository secret*. Add:
 
    | Secret | Value |
@@ -72,11 +81,11 @@ All values are set in `.env`, which stays on the server and is never committed:
 | `FRONTEND_IMAGE` | `conduit-frontend` | Frontend image, set by the workflow to `ghcr.io/<owner>/conduit-frontend` |
 | `IMAGE_TAG` | `latest` | Image tag, set by the workflow to the commit SHA |
 
-Non-critical settings such as database name, user and internal ports are set in `docker-compose.yaml` under `environment`. After a change, apply it with `docker compose up -d`; changes to the Dockerfiles need `docker compose up -d --build`. For example, set `FRONTEND_HOST_PORT=9090` in `.env` and run `docker compose up -d` to serve the frontend on port 9090.
+Non-critical settings such as database name, user and internal ports are set in `docker-compose.yaml` under `environment`. After a change, apply it with `docker compose up -d`. Changes to the Dockerfiles need `docker compose up -d --build` locally; on the server they are deployed by pushing them, so the workflow builds new images. For example, set `FRONTEND_HOST_PORT=9090` in `.env` and run `docker compose up -d` to serve the frontend on port 9090.
 
 ### Deployment workflow
 
-The workflow runs on GitHub, so all steps below happen automatically on every push to `main`:
+The workflow runs on GitHub, so all steps below happen automatically on every push to `main` or `feature/conduit-deployment`:
 
 1. **build** — builds both images and pushes them to GHCR, tagged with the commit SHA and `latest`. The image names are derived from the repository owner, so a fork pushes to its own registry.
 2. **deploy** — writes the SSH key and the known host from the secrets, opens an SSH connection, copies `docker-compose.yaml` to `~/conduit-container` and runs `docker compose pull` and `docker compose up -d --remove-orphans` there. The `.env` on the server is kept.
