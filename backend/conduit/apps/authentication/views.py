@@ -73,6 +73,10 @@ class UserRetrieveUpdateAPIView(RetrieveUpdateAPIView):
             }
         }
 
+        # An empty password field in the settings keeps the current password.
+        if user_data.get('password'):
+            serializer_data['password'] = user_data['password']
+
         # Here is that serialize, validate, save pattern we talked about
         # before.
         serializer = self.serializer_class(

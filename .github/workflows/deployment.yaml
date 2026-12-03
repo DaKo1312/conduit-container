@@ -1,0 +1,93 @@
+name: Deployment
+
+on:
+  push:
+    branches:
+      - main
+      - feature/conduit-deployment
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      # GHCR rejects uppercase letters, so the owner name is converted to lowercase.
+      - name: Set the image names
+        run: |
+          echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-backend" >> "${GITHUB_ENV}"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-frontend" >> "${GITHUB_ENV}"
+
+      - name: Log in to GHCR
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${GHCR_TOKEN}" | docker login ghcr.io --username "${GHCR_USER}" --password-stdin
+
+      - name: Build the backend image
+        run: docker build --tag "${BACKEND_IMAGE}:${IMAGE_TAG}" --tag "${BACKEND_IMAGE}:latest" ./backend
+
+      - name: Build the frontend image
+        run: docker build --tag "${FRONTEND_IMAGE}:${IMAGE_TAG}" --tag "${FRONTEND_IMAGE}:latest" ./frontend
+
+      - name: Push the images to GHCR
+        run: |
+          docker push --all-tags "${BACKEND_IMAGE}"
+          docker push --all-tags "${FRONTEND_IMAGE}"
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Set up the SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "${SSH_PRIVATE_KEY}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+
+      - name: Check the SSH connection
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e; docker compose version"
+
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Copy the compose file to the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: scp -i ~/.ssh/deploy_key docker-compose.yaml "${SSH_USER}@${SSH_HOST}:~/conduit-container/docker-compose.yaml"
+
+      - name: Set the image names
+        run: |
+          echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-backend" >> "${GITHUB_ENV}"
+          echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-frontend" >> "${GITHUB_ENV}"
+
+      # Stops the old containers and starts the new images with the .env that stays on the server.
+      - name: Pull and start the containers on the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e
+            cd ~/conduit-container
+            export BACKEND_IMAGE=${BACKEND_IMAGE} FRONTEND_IMAGE=${FRONTEND_IMAGE} IMAGE_TAG=${IMAGE_TAG}
+            docker compose pull
+            docker compose up -d --remove-orphans"
