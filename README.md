@@ -81,7 +81,7 @@ All values are set in `.env`, which stays on the server and is never committed:
 | `FRONTEND_IMAGE` | `conduit-frontend` | Frontend image, set by the workflow to `ghcr.io/<owner>/conduit-frontend` |
 | `IMAGE_TAG` | `latest` | Image tag, set by the workflow to the commit SHA |
 
-Non-critical settings such as database name, user and internal ports are set in `docker-compose.yaml` under `environment`. After a change, apply it with `docker compose up -d`. Changes to the Dockerfiles need `docker compose up -d --build` locally; on the server they are deployed by pushing them, so the workflow builds new images. For example, set `FRONTEND_HOST_PORT=9090` in `.env` and run `docker compose up -d` to serve the frontend on port 9090.
+Non-critical settings such as database name, user and internal ports are set in `docker-compose.yaml` under `environment`. After a change, apply it with `docker compose up -d`; on the server, run `docker compose pull` first, so the newest deployed images are used. Changes to the Dockerfiles need `docker compose up -d --build` locally; on the server they are deployed by pushing them, so the workflow builds new images. For example, set `FRONTEND_HOST_PORT=9090` in `.env` and run `docker compose up -d` to serve the frontend on port 9090.
 
 ### Deployment workflow
 
