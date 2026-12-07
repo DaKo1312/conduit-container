@@ -59,7 +59,7 @@ Prerequisites: a VM with Docker and the Compose plugin, and your fork of this re
    | `SSH_USER` | User on the server |
    | `SSH_KNOWN_HOSTS` | Output of the `ssh-keyscan` command |
 
-4. Push to `main` or start the workflow by hand under *Actions → Deployment → Run workflow*. After the first run, set both packages (`conduit-backend`, `conduit-frontend`) to public under *Packages → Package settings*, so the server can pull them without logging in.
+4. Push to `main` or start the workflow by hand under *Actions → Deployment → Run workflow*. The workflow logs the server in to GHCR by itself, so the packages can stay private.
 
 The frontend is then available at `http://<server-ip>:8282`.
 
@@ -88,7 +88,7 @@ Non-critical settings such as database name, user and internal ports are set in 
 The workflow runs on GitHub, so all steps below happen automatically on every push to `main` or `feature/conduit-deployment`:
 
 1. **build** — builds both images and pushes them to GHCR, tagged with the commit SHA and `latest`. The image names are derived from the repository owner, so a fork pushes to its own registry.
-2. **deploy** — writes the SSH key and the known host from the secrets, opens an SSH connection, creates the folder `~/conduit-container` if it does not exist, copies `docker-compose.yaml` to `~/conduit-container` and runs `docker compose pull` and `docker compose up -d --remove-orphans` there. The `.env` on the server is kept.
+2. **deploy** — writes the SSH key and the known host from the secrets, opens an SSH connection, creates the folder `~/conduit-container` if it does not exist, copies `docker-compose.yaml` to `~/conduit-container`, logs the server in to GHCR with the short-lived workflow token and runs `docker compose pull` and `docker compose up -d --remove-orphans` there. The `.env` on the server is kept.
 
 Every step stops on the first error (`set -e` on the server), so a failed command ends the workflow with an error and leaves the running containers untouched. To deploy another branch, add it under `on.push.branches`; to use another folder on the server, change `~/conduit-container` in the deploy job.
 
