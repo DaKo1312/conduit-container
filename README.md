@@ -49,7 +49,7 @@ Prerequisites: a VM with Docker and the Compose plugin, and your fork of this re
    ssh-keyscan -t ed25519 <server-ip>    # output is used for SSH_KNOWN_HOSTS
    ```
 
-2. **On the server**, add the content of `~/.ssh/conduit_deploy_key.pub` to `~/.ssh/authorized_keys`, then create the folder `~/conduit-container` with a filled-in `.env` (see [Configuration](#configuration)). Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` there to the GHCR names, so manual `docker compose` commands on the server use the deployed images instead of building them.
+2. **On the server**, add the content of `~/.ssh/conduit_deploy_key.pub` to `~/.ssh/authorized_keys`, then create a filled-in `~/conduit-container/.env` (see [Configuration](#configuration)). Set `BACKEND_IMAGE` and `FRONTEND_IMAGE` there to the GHCR names, so manual `docker compose` commands on the server use the deployed images instead of building them.
 3. **On GitHub**, open the repository and go to *Settings → Secrets and variables → Actions → New repository secret*. Add:
 
    | Secret | Value |
@@ -88,7 +88,7 @@ Non-critical settings such as database name, user and internal ports are set in 
 The workflow runs on GitHub, so all steps below happen automatically on every push to `main` or `feature/conduit-deployment`:
 
 1. **build** — builds both images and pushes them to GHCR, tagged with the commit SHA and `latest`. The image names are derived from the repository owner, so a fork pushes to its own registry.
-2. **deploy** — writes the SSH key and the known host from the secrets, opens an SSH connection, copies `docker-compose.yaml` to `~/conduit-container` and runs `docker compose pull` and `docker compose up -d --remove-orphans` there. The `.env` on the server is kept.
+2. **deploy** — writes the SSH key and the known host from the secrets, opens an SSH connection, creates the folder `~/conduit-container` if it does not exist, copies `docker-compose.yaml` to `~/conduit-container` and runs `docker compose pull` and `docker compose up -d --remove-orphans` there. The `.env` on the server is kept.
 
 Every step stops on the first error (`set -e` on the server), so a failed command ends the workflow with an error and leaves the running containers untouched. To deploy another branch, add it under `on.push.branches`; to use another folder on the server, change `~/conduit-container` in the deploy job.
 

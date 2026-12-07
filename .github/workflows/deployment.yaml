@@ -60,11 +60,12 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           echo "${SSH_KNOWN_HOSTS}" > ~/.ssh/known_hosts
 
-      - name: Check the SSH connection
+      # Creates the project folder on the first deployment; an existing folder is kept.
+      - name: Check the SSH connection and create the project folder
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-        run: ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e; docker compose version"
+        run: ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e; docker compose version; mkdir -p ~/conduit-container"
 
       - name: Check out the repository
         uses: actions/checkout@v7
