@@ -84,8 +84,35 @@ jobs:
           echo "BACKEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-backend" >> "${GITHUB_ENV}"
           echo "FRONTEND_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/conduit-frontend" >> "${GITHUB_ENV}"
 
+      # Stops with a clear message before the .env is written if a required secret is missing. The values are sent
+      # over SSH via stdin, so they never appear in a command line, and the file is readable by its owner only.
+      - name: Write the .env file on the server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DJANGO_SUPERUSER_PASSWORD: ${{ secrets.DJANGO_SUPERUSER_PASSWORD }}
+          FRONTEND_HOST_PORT: ${{ vars.FRONTEND_HOST_PORT || '8282' }}
+          BACKEND_HOST_PORT: ${{ vars.BACKEND_HOST_PORT || '8000' }}
+        run: |
+          : "${DJANGO_SECRET_KEY:?Add the repository secret DJANGO_SECRET_KEY}"
+          : "${POSTGRES_PASSWORD:?Add the repository secret POSTGRES_PASSWORD}"
+          : "${DJANGO_SUPERUSER_PASSWORD:?Add the repository secret DJANGO_SUPERUSER_PASSWORD}"
+          printf '%s\n' \
+            "DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY}" \
+            "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}" \
+            "DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD}" \
+            "DJANGO_ALLOWED_HOSTS=${SSH_HOST}" \
+            "FRONTEND_HOST_PORT=${FRONTEND_HOST_PORT}" \
+            "BACKEND_HOST_PORT=${BACKEND_HOST_PORT}" \
+            "BACKEND_IMAGE=${BACKEND_IMAGE}" \
+            "FRONTEND_IMAGE=${FRONTEND_IMAGE}" \
+            "IMAGE_TAG=${IMAGE_TAG}" \
+            | ssh -i ~/.ssh/deploy_key "${SSH_USER}@${SSH_HOST}" "set -e; umask 077; cat > ~/conduit-container/.env"
+
       # Logs the server in to GHCR with the short-lived workflow token, so private images can be pulled,
-      # and logs it out again when the command ends. Then the new images are started with the .env on the server.
+      # and logs it out again when the command ends. Then the new images are started with the written .env.
       - name: Pull and start the containers on the server
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
@@ -97,6 +124,5 @@ jobs:
             cd ~/conduit-container
             docker login ghcr.io --username ${GHCR_USER} --password-stdin
             trap 'docker logout ghcr.io' EXIT
-            export BACKEND_IMAGE=${BACKEND_IMAGE} FRONTEND_IMAGE=${FRONTEND_IMAGE} IMAGE_TAG=${IMAGE_TAG}
             docker compose pull
             docker compose up -d --remove-orphans"
